@@ -5,8 +5,8 @@ REM IMPORTANT: keep this file ASCII-only. cmd.exe reads/tokenizes a .bat/.cmd
 REM script using the console code page that was active when it started
 REM reading the file. On Korean Windows that is cp949 by default, but this
 REM repo's files are saved as UTF-8. Re-interpreting UTF-8 bytes as cp949
-REM can make cmd.exe misparse the script (it has literally executed
-REM fragments of Korean text as bogus commands during testing). Putting
+REM can make cmd.exe misparse the script (during testing it executed
+REM fragments of Korean text as invalid commands). Putting
 REM `chcp 65001` at the top does NOT reliably fix this, because cmd.exe can
 REM buffer-read this same script before the chcp takes effect. Human-facing
 REM Korean text belongs in graph.py, which already forces UTF-8 output via

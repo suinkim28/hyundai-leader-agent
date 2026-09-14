@@ -4,8 +4,7 @@
 어디에 쓰는가
 -------------
 R4, R7 에서 후속 일정을 잡을 때. 되돌릴 수 없는 행동이므로 훅이 본부장
-확인을 받는다. 확인을 요청하기 전에 반드시 `--dry-run` 으로 무엇이
-등록될지 먼저 보여드릴 것.
+확인을 받는다.
 
     bin/graph event --subject "품질 리뷰" \
         --start 2026-09-10T14:00 --end 2026-09-10T15:00 --dry-run
@@ -101,11 +100,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--location", default="", help="장소")
     parser.add_argument("--body", default="", help="본문")
     parser.add_argument("--attendee", action="append", default=[],
-                        help="참석자 메일 주소. 여러 번 쓸 수 있다")
-    parser.add_argument("--online", action="store_true", help="Teams 온라인 회의로 만든다")
-    parser.add_argument("--timezone", default="Asia/Seoul", help="시간대. 기본 Asia/Seoul")
+                        help="참석자 메일 주소 (여러 번 지정 가능)")
+    parser.add_argument("--online", action="store_true", help="Teams 온라인 회의로 생성")
+    parser.add_argument("--timezone", default="Asia/Seoul", help="시간대 (기본값: Asia/Seoul)")
     parser.add_argument("--dry-run", action="store_true",
-                        help="등록하지 않고 무엇이 등록될지만 보여준다")
+                        help="등록하지 않고 등록될 내용만 표시")
     parser.add_argument("--flow", choices=["auth_code", "device"], default="auth_code")
     return parser.parse_args()
 

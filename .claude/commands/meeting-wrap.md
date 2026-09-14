@@ -14,9 +14,9 @@ bin/graph transcribe <오디오경로> \
   --json-output meetings/transcripts/<오늘>_<제목>_TRANSCRIPT.json
 ```
 
-`knowledge_base/transcription_glossary.txt` 를 프롬프트에 넣어 고유명사 정확도를 올린다.
+`knowledge_base/transcription_glossary.txt` 를 프롬프트에 넣어 고유명사 정확도를 높인다.
 
-1. **원문을 먼저 저장한다.** 요약이 틀렸을 때 돌아갈 곳이다. 원본 오디오
+1. **원문을 먼저 저장한다.** 요약에 오류가 있을 때 확인할 근거가 된다. 원본 오디오
    경로를 파일 머리에 적는다.
 2. 논의된 것 / 합의된 것 / **합의되지 않은 것** 으로 나눠 요약한다.
 3. 실행사항을 `무엇 / 누가 / 언제까지 / 왜` 로 분해한다. 담당자나 기한이

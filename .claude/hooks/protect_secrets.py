@@ -10,22 +10,22 @@ Keychain and session transcripts; MICROSOFT_GRAPH_CLIENT_SECRET was lost
 outright and had to be reissued in Azure.
 
 The two files sit side by side with identical key names, so copying the
-example over the real file is a one-character mistake. This hook makes
-that mistake impossible.
+example over the real file takes only a one-character mistake. This hook
+prevents that mistake.
 
 Scope
 -----
-Denies (not "ask" -- there is no legitimate reason to do these):
+Denies (not "ask"; there is no legitimate reason for these operations):
   * Write / Edit / MultiEdit / NotebookEdit targeting a .env file
   * Bash redirections, cp, mv, tee, install, ln, truncate, rm, sed -i
     that would clobber a .env file
 
 Allows:
   * every read (cat, grep, source, python-dotenv, ...)
-  * .env.example and other templates -- only the live files are guarded
+  * .env.example and other templates; only the live files are guarded
   * an explicit human override via ALLOW_ENV_WRITE=1 in the command
 
-Exit code 0 with a `deny` decision; a bare 0 means "not my business".
+Exit code 0 with a `deny` decision; a bare 0 means no decision.
 """
 
 import json
@@ -34,7 +34,7 @@ import re
 import sys
 
 # Live secret files. Templates (.env.example, .env.sample, .env.template,
-# .env.dist) are deliberately NOT protected -- they carry no secrets.
+# .env.dist) are intentionally not protected, as they contain no secrets.
 PROTECTED_BASENAMES = re.compile(
     r"(?:^|/)\.env(?:\.(?!example$|sample$|template$|dist$)[A-Za-z0-9_-]+)?$"
 )
@@ -57,10 +57,10 @@ BASH_WRITE_PATTERNS = [
 
 GUIDANCE = (
     "\n\n.env 는 git 에 없고 스냅샷도 없어 덮어쓰면 복구가 어렵습니다."
-    "\n키를 바꿔야 한다면 다음 중 하나로 진행하세요."
+    "\n키를 변경해야 한다면 다음 중 하나로 진행하십시오."
     "\n  1) 사용자에게 직접 편집을 요청"
     "\n  2) 특정 키만 갱신:  security add-generic-password -U -a \"$USER\" -s <서비스명> -w"
-    "\n  3) 정말 필요하면 명령 앞에 ALLOW_ENV_WRITE=1 을 붙여 명시적으로 우회"
+    "\n  3) 반드시 필요한 경우에만 명령 앞에 ALLOW_ENV_WRITE=1 을 붙여 명시적으로 우회"
 )
 
 
@@ -105,7 +105,7 @@ def handle_bash(command):
             target = m.group(group)
             if is_protected(target):
                 return deny(
-                    f"[Bash] {target} 를 덮어쓰거나 지우는 명령을 차단했습니다."
+                    f"[Bash] {target} 를 덮어쓰거나 삭제하는 명령을 차단했습니다."
                     f"\n명령: {command[:300]}"
                     f"{GUIDANCE}"
                 )
@@ -114,7 +114,7 @@ def handle_bash(command):
 
 # --- 훅 실행 흔적 (하네스 검증용) ---------------------------------------
 # Python 부재, 워크스페이스 미신뢰 등으로 훅이 조용히 무시되는 상황을 잡기 위한 것.
-# 기록 실패가 안전장치를 멈추면 안 되므로 전부 감싼다.
+# 기록 실패로 안전장치가 중단되지 않도록 예외를 모두 처리한다.
 try:
     import sys as _sys
     from pathlib import Path as _Path

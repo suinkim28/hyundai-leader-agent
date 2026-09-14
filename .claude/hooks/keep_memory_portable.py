@@ -1,59 +1,59 @@
 #!/usr/bin/env python3
-"""PreToolUse hook: 기억이 하네스 전용 저장소로 새는 것을 막고, 갈 곳을 알려준다.
+"""PreToolUse hook: 기억이 하네스 전용 저장소에 기록되는 것을 차단하고, 올바른 저장 위치를 안내한다.
 
-왜 이것이 있는가
-----------------
+목적
+----
 이 워크스페이스는 Claude Code, 헬피코드, 그 밖의 어떤 에이전트에서도 같은
 결과를 내야 한다. 본부장의 기억이 특정 도구의 저장소에 들어가는 순간
 그 기억은 그 도구에 갇힌다. 폴더를 옮기거나 회사가 도구를 교체하면 사라진다.
 
 판정 기준은 하나다.
-    이 폴더를 통째로 다른 PC 의 다른 에이전트로 옮겼을 때
+    이 폴더 전체를 다른 PC 의 다른 에이전트로 옮겼을 때
     어제까지 쌓인 것이 전부 따라오는가.
 
 Claude Code 의 auto memory
 --------------------------
 Claude Code 는 스스로 배운 것을 `~/.claude/projects/<프로젝트>/memory/` 에
 쌓는다 (공식 문서 "How Claude remembers your project"). 이 경로는 홈
-디렉터리이며 git 에도 없고 폴더를 옮겨도 따라오지 않는다. 그래서
+디렉터리이며 git 에 포함되지 않고 폴더를 옮겨도 이전되지 않는다. 따라서
 
   1. `.claude/settings.json` 의 `autoMemoryEnabled: false` 로 기능을 끄고,
-  2. 그래도 저 경로로 쓰려는 시도가 오면 이 훅이 막으면서
-     **어느 파일에 대신 쓰면 되는지** 알려준다.
+  2. 그럼에도 해당 경로에 쓰기를 시도하면 이 훅이 차단하면서
+     **대신 기록할 파일**을 안내한다.
 
-막는 것으로 끝내지 않는다. 기억할 내용 자체는 남겨야 하므로, 종류에 따라
-PROFILE.md / ORG.md / decisions/ / projects/ 중 어디로 가야 하는지 답한다.
+차단에 그치지 않는다. 기록할 내용은 보존해야 하므로, 종류에 따라
+PROFILE.md / ORG.md / decisions/ / projects/ 중 적절한 위치를 안내한다.
 
-무엇을 막는가
--------------
+차단 대상
+---------
   * 워크스페이스 밖 쓰기 (홈 디렉터리, Claude 설정 폴더 등)
   * 워크스페이스 안이라도 `.claude/` 아래의 **로컬 상태**:
     settings.local.json, 세션 전사(.jsonl), auto memory, `*-local/`
   * AGENTS.md / CLAUDE.md / CLAUDE.local.md (SYSTEM.md 로 가는 포인터)
 
-무엇을 통과시키는가
--------------------
+허용 대상
+---------
   * 모든 읽기
   * 워크스페이스 안의 모든 산출물 (PROFILE.md, ORG.md, decisions/,
     projects/, meetings/, drafts/, logs/, knowledge_base/ ...)
   * `.claude/` 아래의 **설정과 코드**: settings.json, hooks/, commands/,
-    agents/, skills/, rules/, workflows/ 등. 여기는 git 에 커밋되어
-    폴더와 함께 이동하므로 기억이 갇히지 않는다.
+    agents/, skills/, rules/, workflows/ 등. git 에 커밋되어
+    폴더와 함께 이동하므로 기억이 특정 도구에 종속되지 않는다.
 
-`.claude/` 를 통째로 막지 않는 이유: 새 설정 폴더가 생길 때마다 훅을 고쳐야
-하고, 정작 막고 싶은 auto memory 는 애초에 홈 디렉터리에 있어서 저 규칙에
-걸리지도 않았다. 그래서 허용 목록이 아니라 **로컬 상태 차단 목록**으로 뒤집었다.
+`.claude/` 전체를 차단하지 않는 이유: 설정 폴더가 추가될 때마다 훅을 수정해야
+하고, 차단 대상인 auto memory 는 홈 디렉터리에 있어 해당 규칙에 해당하지도
+않았다. 따라서 허용 목록 방식 대신 **로컬 상태 차단 목록** 방식을 채택했다.
 
-Windows 주의
-------------
-본부장 PC 는 Windows 다. 경로 비교를 문자열로 하면(`"/.claude" in path`)
-`C:\\Users\\...\\.claude\\...` 에서 조용히 빗나간다. 그래서
+Windows 유의사항
+----------------
+본부장 PC 는 Windows 이다. 경로를 문자열로 비교하면(`"/.claude" in path`)
+`C:\\Users\\...\\.claude\\...` 에서 오류 없이 오판정이 발생한다. 따라서
 
-  * 폴더 포함 관계는 `Path.relative_to` 로 보고, 실패하면
-    `os.path.normcase` 로 한 번 더 본다 (Windows 의 대소문자, 역슬래시)
+  * 폴더 포함 관계는 `Path.relative_to` 로 판정하고, 실패하면
+    `os.path.normcase` 로 재판정한다 (Windows 의 대소문자, 역슬래시)
   * 파일 이름 비교는 `.lower()` 로 한다. `normcase` 는 Windows 에서만
-    소문자로 바꾸므로, 이것으로 이름을 비교하면 macOS 에서 조용히 빠진다
-  * 설정 폴더는 `CLAUDE_CONFIG_DIR` 을 먼저 본다: 홈 밖(다른 드라이브)에
+    소문자로 변환하므로, 이름 비교에 사용하면 macOS 에서 누락이 발생한다
+  * 설정 폴더는 `CLAUDE_CONFIG_DIR` 을 우선 확인한다: 홈 밖(다른 드라이브)에
     있을 수 있다
 """
 
@@ -78,9 +78,9 @@ BASH_WRITE = [
     re.compile(r"\bmkdir\s+(?:-\S+\s+)*([^\s;|&]+)"),
 ]
 
-# 기억을 어디로 보내야 하는지. 막기만 하면 그 내용은 그냥 사라진다.
+# 기억의 저장 위치 안내. 차단만 하면 기록할 내용이 유실된다.
 WHERE_TO_WRITE = (
-    "기억은 이 폴더 안의 마크다운에만 남깁니다 (SYSTEM.md 8절). 종류별로:\n"
+    "기억은 이 폴더 안의 마크다운 파일에만 기록합니다 (SYSTEM.md 8절). 종류별 위치:\n"
     "  본부장 개인, 선호, 답변 규칙  -> PROFILE.md\n"
     "  인물, 조직, 과제, 약어        -> ORG.md\n"
     "  회의에서 내려진 결정과 근거   -> decisions/\n"
@@ -101,7 +101,7 @@ def deny(reason):
 
 
 def _inside(child: Path, parent: Path) -> bool:
-    """child 가 parent 안인가. Windows 의 대소문자와 역슬래시를 견딘다."""
+    """child 가 parent 하위 경로인지 판정한다. Windows 의 대소문자, 역슬래시 차이를 허용한다."""
     try:
         child.relative_to(parent)
         return True
@@ -112,7 +112,7 @@ def _inside(child: Path, parent: Path) -> bool:
 
 
 def _config_dirs():
-    """Claude Code 가 설정과 상태를 두는 폴더. 홈 밖일 수 있다."""
+    """Claude Code 의 설정, 상태 폴더 목록을 반환한다. 홈 디렉터리 밖일 수 있다."""
     candidates = []
     env = os.environ.get("CLAUDE_CONFIG_DIR")
     if env:
@@ -128,10 +128,10 @@ def _config_dirs():
 
 
 def _looks_like_auto_memory(resolved: Path) -> bool:
-    """Claude auto memory 저장소인가.
+    """Claude auto memory 저장소 여부를 판정한다.
 
     기본값은 <설정폴더>/projects/<프로젝트>/memory/ 이지만
-    autoMemoryDirectory 로 옮길 수 있으므로 경로 모양으로도 본다.
+    autoMemoryDirectory 로 변경할 수 있으므로 경로 형태로도 판정한다.
     """
     parts = [p.lower() for p in resolved.parts]
     if "memory" in parts[:-1]:
@@ -140,9 +140,9 @@ def _looks_like_auto_memory(resolved: Path) -> bool:
 
 
 def _claude_dir_verdict(tail):
-    """워크스페이스 안 `.claude/` 아래 경로(tail)가 로컬 상태인가.
+    """워크스페이스 안 `.claude/` 아래 경로(tail)가 로컬 상태인지 판정한다.
 
-    통과시키는 것이 기본이다. 설정과 코드는 커밋되어 폴더와 함께 이동한다.
+    기본은 통과이다. 설정과 코드는 커밋되어 폴더와 함께 이동한다.
     """
     if not tail:
         return None
@@ -158,7 +158,7 @@ def _claude_dir_verdict(tail):
     if name.lower().endswith(".jsonl"):
         return (
             f".claude/ 아래에 세션 기록을 남기려고 합니다: {'/'.join(tail)}\n"
-            "전사와 세션 상태는 하네스가 알아서 보관합니다. 워크스페이스에 두지 않습니다.\n"
+            "전사와 세션 상태는 하네스가 자체적으로 보관합니다. 워크스페이스에 두지 않습니다.\n"
             + WHERE_TO_WRITE
         )
     if name.lower() == "claude.md":
@@ -180,11 +180,11 @@ def _claude_dir_verdict(tail):
 
 
 def _is_pointer_only(raw_path: str, data: dict) -> bool:
-    """포인터 파일(CLAUDE.md 등)에 쓰려는 내용이 정말 포인터뿐인가.
+    """포인터 파일(CLAUDE.md 등)에 쓰려는 내용이 포인터뿐인지 판정한다.
 
-    `@SYSTEM.md` 한 줄, 또는 "규칙은 SYSTEM.md 에 있다" 한두 문장은 허용한다.
-    사실이나 규칙을 쌓기 시작하면(길어지면) 막는다. Write 는 content,
-    Edit 는 new_string 을 본다. 판단할 내용이 없으면 허용하지 않는다.
+    `@SYSTEM.md` 한 줄, 또는 "규칙은 SYSTEM.md 에 있다" 수준의 한두 문장은 허용한다.
+    사실이나 규칙이 누적되어 길어지면 차단한다. Write 는 content,
+    Edit 는 new_string 을 검사한다. 판단할 내용이 없으면 허용하지 않는다.
     """
     name = Path(raw_path.strip().strip("'\"")).name
     if name not in POINTER_FILES:
@@ -199,7 +199,7 @@ def _is_pointer_only(raw_path: str, data: dict) -> bool:
 
 
 def verdict(raw_path: str):
-    """막아야 하면 사유를 돌려준다. 괜찮으면 None."""
+    """차단 대상이면 사유를, 아니면 None 을 반환한다."""
     if not raw_path:
         return None
     path = raw_path.strip().strip("'\"")
@@ -220,14 +220,14 @@ def verdict(raw_path: str):
         if in_claude and _looks_like_auto_memory(resolved):
             return (
                 f"Claude 전용 메모리 저장소에 쓰려고 합니다: {path}\n"
-                "이 경로는 이 PC 의 홈 디렉터리에 있어 폴더를 옮기면 따라오지 않고,\n"
-                "다른 에이전트도 읽지 못합니다. 기억할 내용이라면 아래로 옮겨 주십시오.\n"
+                "이 경로는 이 PC 의 홈 디렉터리에 있어 폴더를 옮기면 이전되지 않고,\n"
+                "다른 에이전트도 읽을 수 없습니다. 기억할 내용이라면 아래 위치에 기록하십시오.\n"
                 + WHERE_TO_WRITE
             )
         if in_claude or in_home:
             return (
                 f"워크스페이스 밖에 쓰려고 합니다: {path}\n"
-                "폴더를 다른 PC 의 다른 에이전트로 옮겼을 때 따라오지 않는 것은 기억이 아닙니다.\n"
+                "폴더를 다른 PC 의 다른 에이전트로 옮겼을 때 이전되지 않는 내용은 기억으로 인정하지 않습니다.\n"
                 + WHERE_TO_WRITE
             )
         return None
@@ -236,11 +236,11 @@ def verdict(raw_path: str):
         rel = resolved.relative_to(ROOT).as_posix()
     except ValueError:
         # _inside 는 normcase 로도 판정한다. Windows 에서 대소문자만 다른
-        # 경로는 relative_to 가 거부하므로 여기서 직접 잘라 낸다.
+        # 경로는 relative_to 가 거부하므로 여기서 직접 상대 경로를 계산한다.
         cut = len(os.path.normcase(str(ROOT)).rstrip(os.sep)) + 1
         rel = str(resolved)[cut:].replace("\\", "/")
 
-    # 2. `.claude/` 아래는 설정과 코드만. 로컬 상태는 막는다
+    # 2. `.claude/` 아래는 설정과 코드만 허용. 로컬 상태는 차단한다
     parts = rel.split("/")
     if parts and parts[0].lower() == ".claude":
         reason = _claude_dir_verdict(parts[1:])
@@ -280,7 +280,7 @@ def main():
         target = data.get("file_path") or data.get("notebook_path") or ""
         reason = verdict(target)
         if reason and _is_pointer_only(target, data):
-            return 0  # 포인터 파일을 포인터답게 고치는 것은 허용한다
+            return 0  # 포인터 파일을 포인터 내용으로만 수정하는 것은 허용한다
         if reason:
             return deny(reason)
         return 0

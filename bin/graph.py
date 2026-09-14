@@ -3,25 +3,25 @@
 
 왜 이것이 있는가
 ----------------
-스크립트가 여러 개로 흩어져 있으면 에이전트가 무엇을 쓸 수 있는지 알기 어렵다.
-`bin/graph --help` 하나로 전체 능력을 보여주고, 세부 옵션은 각 하위 명령의
-`--help` 로 넘긴다. 실제 동작은 `scripts/` 의 기존 스크립트가 그대로 한다.
+스크립트가 여러 곳에 분산되어 있으면 에이전트가 사용 가능한 기능을 파악하기 어렵다.
+`bin/graph --help` 하나로 전체 기능을 보여주고, 세부 옵션은 각 하위 명령의
+`--help` 에서 안내한다. 실제 동작은 `scripts/` 의 기존 스크립트가 수행한다.
 
-MCP 서버가 아니라 스크립트인 이유
----------------------------------
-1. 루틴 8종은 고정이다. 매일 같은 호출을 한다. 도구 탐색이 필요 없다
-2. 명령줄 전문이 그대로 화면에 남는다. 무엇이 나갔는지 나중에 확인할 수 있다.
-   MCP 는 도구명과 JSON 만 본다
-3. 본부장 PC 에서 움직이는 부품이 적을수록 좋다. MCP 서버가 안 뜨면 Graph 접근이
-   통째로 조용히 사라지지만, 스크립트는 에러가 화면에 뜬다
+MCP 서버 대신 스크립트를 쓰는 이유
+----------------------------------
+1. 루틴 8종은 고정되어 있어 매일 같은 호출을 한다. 도구 탐색이 필요 없다
+2. 명령줄 전문이 화면에 남아 무엇이 전송되었는지 사후에 확인할 수 있다.
+   MCP 는 도구명과 JSON 만 남는다
+3. 본부장 PC 의 구성 요소는 적을수록 좋다. MCP 서버가 기동되지 않으면 Graph 접근이
+   오류 표시 없이 불가해지지만, 스크립트는 오류가 화면에 표시된다
 
-나중에 이 진입점을 감싸는 로컬 MCP 를 얹을 수 있다. 그때도 SSOT 는 여기다.
+향후 이 진입점을 감싸는 로컬 MCP 를 추가할 수 있다. 그 경우에도 SSOT 는 이 파일이다.
 
 읽기 / 쓰기
 -----------
-아래 `쓰기` 로 표시된 명령은 되돌릴 수 없다. 이를 막는 훅은 없다.
-쓰기 명령은 모두 `--dry-run` 을 지원한다. 확인을 받기 전에 반드시 먼저
-`--dry-run` 으로 무엇이 나갈지 그대로 보여줄 것.
+아래 `쓰기` 로 표시된 명령은 되돌릴 수 없다. 실행 직전에
+`.claude/hooks/confirm_graph_writes.py` 가 확인 창을 띄운다.
+쓰기 명령은 모두 `--dry-run` 을 지원한다.
 """
 
 from __future__ import annotations
@@ -45,8 +45,13 @@ COMMANDS: dict[str, tuple[str, str, bool]] = {
     "market":      ("fetch_market_intel.py",        "시장 동향 수집 (Graph 아님. R1 에서 사용)", False),
     "transcribe":  ("transcribe_audio.py",           "회의 녹음 전사 (Graph 아님. R7. 외부 전송 주의)", False),
 
-    # 쓰기는 동사를 앞에 둔다. 읽기 명령의 접두사가 되면 안 된다.
+    # 쓰기 명령은 동사를 앞에 둔다. 읽기 명령이 접두사가 되어서는 안 된다.
     # `mail` 을 허용하는 권한 규칙이 `mail-reply` 까지 통과시키기 때문이다.
+    #
+    # 쓰기 여부(세 번째 값)는 confirm_graph_writes.py 훅이 그대로 읽는다.
+    # 쓰기는 기존 읽기 명령의 하위 동작으로 넣지 않고(`files upload` 불가)
+    # 별도 명령으로 등록한다(`upload-file`). 그래야 확인 창이 표시된다.
+    # SharePoint, OneDrive 파일 삭제 명령은 두지 않는다.
     "reply-mail":  ("reply_outlook_mail.py",        "메일 회신  <message_id> --message  [쓰기]", True),
     "reply-teams": ("send_teams_reply.py",          "Teams 스레드 회신  <url> --message  [쓰기]", True),
     "post-teams":  ("post_teams_channel_message.py","Teams 채널 게시  <url> --message  [쓰기]", True),
@@ -55,8 +60,8 @@ COMMANDS: dict[str, tuple[str, str, bool]] = {
 
 SETUP = {
     "setup":  ("setup_credentials.py", "자격증명 저장. JSON 을 표준입력으로 받는다"),
-    "check":  ("check_connections.py", "연결 진단, 무엇이 되고 무엇이 안 되는지"),
-    "verify": ("verify_harness.py",    "훅과 슬래시 명령이 살아 있는지 점검"),
+    "check":  ("check_connections.py", "연결 진단, 사용 가능 여부 확인"),
+    "verify": ("verify_harness.py",    "훅과 슬래시 명령 동작 점검"),
 }
 
 
@@ -64,12 +69,12 @@ def usage(code: int = 0) -> int:
     w = sys.stdout if code == 0 else sys.stderr
     print(__doc__.strip(), file=w)
     print("\n실행 방법:  bin/graph <명령> [옵션]", file=w)
-    print("    macOS, Windows 모두 같다. cmd, PowerShell 에서만 bin\\graph.cmd\n", file=w)
+    print("    macOS, Windows 공통. cmd, PowerShell 에서는 bin\\graph.cmd 사용\n", file=w)
     print("  읽기", file=w)
     for name, (_, desc, write) in COMMANDS.items():
         if not write:
             print(f"    {name:<12} {desc}", file=w)
-    print("\n  쓰기 (되돌릴 수 없음. 먼저 --dry-run 으로 보여드릴 것)", file=w)
+    print("\n  쓰기 (되돌릴 수 없음. 실행 직전 확인 창이 뜬다)", file=w)
     for name, (_, desc, write) in COMMANDS.items():
         if write:
             print(f"    {name:<12} {desc}", file=w)
@@ -92,7 +97,7 @@ def run(script: str, argv: list[str]) -> int:
 
 
 def login(argv: list[str]) -> int:
-    """토큰이 살아 있는지 확인한다. 없으면 브라우저 로그인이 뜬다."""
+    """토큰 유효 여부를 확인한다. 유효한 토큰이 없으면 브라우저 로그인을 연다."""
     check_only = "--check" in argv
     sys.path.insert(0, str(SCRIPTS))
     import secret_store as ss
@@ -112,10 +117,10 @@ def login(argv: list[str]) -> int:
     n = len([l for l in scopes.read_text(encoding="utf-8").splitlines()
              if l.strip() and not l.startswith("#")]) if scopes.exists() else 0
     import _graph_common as gc
-    print(f"자격증명 확인됨. 요청 스코프 {n}종.")
+    print(f"자격증명을 확인했습니다. 요청 스코프 {n}종.")
     print(f"리디렉션 URI: {gc.LOCAL_REDIRECT_URI}")
     print("  Entra 앱 등록의 리디렉션 URI 와 정확히 같아야 합니다.")
-    print("  다르면 AADSTS50011 이 뜹니다. 앱을 바꿀 수 없으면 환경변수로 맞춥니다:")
+    print("  다르면 AADSTS50011 오류가 발생합니다. 앱 등록을 변경할 수 없으면 환경변수로 맞추십시오:")
     print('    export MICROSOFT_GRAPH_REDIRECT_URI="<앱에 등록된 값>"')
     if check_only:
         return 0
@@ -139,11 +144,11 @@ def main() -> int:
     renamed = {"mail-reply": "reply-mail", "teams-reply": "reply-teams",
                "teams-post": "post-teams", "event": "create-event"}
     if name in renamed:
-        print(f"'{name}' 은 '{renamed[name]}' 로 바뀌었습니다.", file=sys.stderr)
-        print(f"  다시: bin/graph {renamed[name]} ...", file=sys.stderr)
+        print(f"'{name}' 명령은 '{renamed[name]}' 로 변경되었습니다.", file=sys.stderr)
+        print(f"  사용: bin/graph {renamed[name]} ...", file=sys.stderr)
         return 2
 
-    print(f"모르는 명령: {name}\n", file=sys.stderr)
+    print(f"알 수 없는 명령입니다: {name}\n", file=sys.stderr)
     return usage(2)
 
 

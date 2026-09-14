@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """Outlook 메일 조회 (읽기).
 
-어디에 쓰는가
--------------
+용도
+----
 R2 아침 브리핑, R4 답변 초안, R5 결재 검토.
 
     bin/graph mail --unread --top 30 --json
     bin/graph mail --search "품질 리뷰"
-    bin/graph mail --id <message_id>          # 본문 전문을 읽는다
+    bin/graph mail --id <message_id>          # 본문 전문 조회
 
-목록은 미리보기(bodyPreview) 까지만 준다. 회신 초안을 쓰려면 `--id` 로
-본문 전문을 먼저 읽는다. 미리보기만 보고 답장을 쓰지 않는다.
+목록은 미리보기(bodyPreview) 까지만 제공한다. 회신 초안 작성 전에는 `--id` 로
+본문 전문을 먼저 조회한다. 미리보기만으로 회신을 작성하지 않는다.
 """
 
 from __future__ import annotations
@@ -81,12 +81,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--search",
         help='Graph $search query, for example: "from:person@example.com". '
-             "Graph 제약으로 --unread, --since 와 함께 쓸 수 없다.",
+             "Graph 제약으로 --unread, --since 와 함께 사용할 수 없습니다.",
     )
     parser.add_argument(
         "--id",
         dest="message_id",
-        help="이 메시지 하나의 본문 전문을 읽는다. 회신 초안을 쓰기 전에 쓴다.",
+        help="지정한 메시지 한 건의 본문 전문을 조회합니다. 회신 초안 작성 전에 사용합니다.",
     )
     parser.add_argument(
         "--flow",
@@ -149,9 +149,9 @@ def fetch_messages(
     if search:
         if filters:
             raise ValueError(
-                "--search 는 --unread, --since 와 함께 쓸 수 없습니다 "
-                "(Graph 가 $search 와 $filter 동시 사용을 거부합니다).\n"
-                "  검색어로 먼저 찾은 뒤 결과에서 골라내십시오."
+                "--search 는 --unread, --since 와 함께 사용할 수 없습니다 "
+                "(Graph 가 $search 와 $filter 의 동시 사용을 허용하지 않습니다).\n"
+                "  검색어로 먼저 조회한 뒤 결과에서 선별하십시오."
             )
         params["$search"] = f'"{search}"'
         headers_search = True
@@ -176,7 +176,7 @@ def fetch_messages(
 
 
 def html_to_text(value: str) -> str:
-    """본문 HTML 을 읽을 수 있는 평문으로 줄인다."""
+    """본문 HTML 을 읽기 쉬운 평문으로 변환한다."""
     text = re.sub(r"(?is)<(script|style).*?</\1>", "", value)
     text = re.sub(r"(?i)<br\s*/?>", "\n", text)
     text = re.sub(r"(?i)</(p|div|tr|li|h[1-6])>", "\n", text)

@@ -1,19 +1,18 @@
 #!/usr/bin/env python3
 """Outlook 메일 회신 (쓰기).
 
-어디에 쓰는가
--------------
-R4 답변 초안. 되돌릴 수 없으므로 훅이 본부장 확인을 받는다. 확인을
-요청하기 전에 반드시 `--dry-run` 으로 무엇이 나갈지 먼저 보여드릴 것.
-`--dry-run` 은 로그인 없이 돈다.
+용도
+----
+R4 답변 초안. 되돌릴 수 없으므로 훅이 본부장 확인을 받는다.
+`--dry-run` 은 로그인 없이 동작한다.
 
     bin/graph mail --unread --json          # message_id 확인
     bin/graph mail-reply <id> --message "..." --dry-run
     bin/graph mail-reply <id> --message "..."
 
 CC 추가, 첨부가 필요하면 (`--cc`, `--attach`) 단순 reply/replyAll 대신
-초안(draft)을 만들어 기존 수신자를 확인한 뒤 CC 를 더하고, 첨부를 올리고,
-마지막에 전송하는 3단계로 간다. 단순 텍스트 회신은 기존 경로 그대로다.
+초안(draft) 생성 후 기존 수신자를 확인하여 CC 를 추가하고, 첨부를 업로드한 뒤
+전송하는 3단계로 처리한다. 단순 텍스트 회신은 기존 경로를 따른다.
 """
 
 from __future__ import annotations
@@ -154,8 +153,8 @@ def main() -> int:
         load_dotenv()
         message = read_body(args)
 
-        # 항상 html 로 보낸다. 평문은 이스케이프한 뒤 줄바꿈만 <br> 로 바꾼다.
-        # contentType 을 text 로 두고 <br> 을 넣으면 받는 쪽에 태그가 그대로 보인다.
+        # 항상 html 로 발송한다. 평문은 이스케이프한 뒤 줄바꿈만 <br> 로 변환한다.
+        # contentType 을 text 로 두고 <br> 을 넣으면 수신 측에 태그가 그대로 노출된다.
         content = message if args.html else html.escape(message).replace("\n", "<br>")
 
         msg_id = urllib.parse.quote(args.message_id, safe="")
@@ -176,10 +175,10 @@ def main() -> int:
             print(f"회신 발송됨: {result.get('id', 'OK')}")
             return 0
 
-        # CC 추가 또는 첨부가 있으면 초안을 만들어 기존 수신자를 보존한 채
-        # CC 를 더하고, 첨부를 올린 뒤 보낸다. reply/replyAll 을 message
-        # 오버라이드로 바로 부르면 Graph 가 수신자를 통째로 갈아치우기
-        # 때문에, 기본 계산된 수신자를 먼저 받아와야 안전하다.
+        # CC 추가 또는 첨부가 있으면 초안을 생성하여 기존 수신자를 보존한 채
+        # CC 를 추가하고, 첨부를 업로드한 뒤 발송한다. reply/replyAll 을 message
+        # 오버라이드로 직접 호출하면 Graph 가 수신자 전체를 대체하므로,
+        # 기본 계산된 수신자를 먼저 받아와야 안전하다.
         attachments = [{"path": p, "size": Path(p).expanduser().stat().st_size} for p in args.attach]
 
         if args.dry_run:

@@ -1,5 +1,5 @@
 {
-  "$comment": "본부장 AI 비서 스켈레톤. Bash(*) 를 넓게 허용하며, 메일·Teams 발송과 캘린더 변경을 기계적으로 막는 훅은 없다 (SECURITY.md 2절). 훅 두 개는 파일 쓰기만 본다: protect_secrets.py 는 자격증명 파일, keep_memory_portable.py 는 워크스페이스 밖과 하네스 전용 저장소로의 쓰기. autoMemoryEnabled 를 끈 이유는 SYSTEM.md 8절. 훅은 .claude/hooks/run 을 거쳐 부른다: Windows 에는 python3 가 없어 직접 부르면 훅이 통째로 실행되지 않는다. 경위는 DEVELOPMENT.md.",
+  "$comment": "본부장 AI 비서 스켈레톤. Bash(*) 를 넓게 허용하고, Microsoft Graph 쓰기(발송, 일정, 파일 생성, 수정, 삭제)만 confirm_graph_writes.py 가 확인 창을 띄운다 (SECURITY.md 2절). protect_secrets.py 는 자격증명 파일, keep_memory_portable.py 는 워크스페이스 밖과 하네스 전용 저장소로의 쓰기를 막는다. autoMemoryEnabled 를 끈 이유는 SYSTEM.md 8절. 훅은 .claude/hooks/run 을 거쳐 부른다: Windows 에는 python3 가 없어 직접 호출하면 훅이 전혀 실행되지 않는다. 경위는 DEVELOPMENT.md.",
   "autoMemoryEnabled": false,
   "permissions": {
     "allow": [
@@ -53,6 +53,16 @@
           {
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/run\" keep_memory_portable.py"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|PowerShell|mcp__.*([Gg]raph|[Mm]icrosoft|365|[Oo]ffice|[Oo]utlook|[Ss]hare[Pp]oint|[Oo]ne[Dd]rive|[Tt]eams).*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/run\" confirm_graph_writes.py",
+            "timeout": 10
           }
         ]
       }

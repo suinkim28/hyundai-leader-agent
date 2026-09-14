@@ -54,7 +54,7 @@ def main() -> int:
         token = token_for(args.flow)
         if args.action == "recent":
             # /me/drive/recent 는 $select 를 주면 remoteItem(공유 파일) 필드가
-            # 통째로 비어 온다. 이 엔드포인트만 $select 없이 전체를 받는다.
+            # 모두 비어 있는 상태로 반환된다. 이 엔드포인트만 $select 없이 전체를 조회한다.
             data = graph_get(token, "/me/drive/recent", {"$top": args.top})
             items = [brief(x) for x in data.get("value", [])]
         elif args.action == "search":

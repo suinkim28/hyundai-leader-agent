@@ -14,9 +14,9 @@
 환경변수에 자리표시자가 들어 있으면 없는 것으로 본다.
 
 **평문 파일에는 쓰지 않는다.** 위 둘이 아닌 환경에서는 저장하지 않고
-실패한다. 그때는 값을 환경변수로 준다.
+실패 처리한다. 이 경우 값은 환경변수로 지정한다.
 
-저장은 에이전트에게 "Graph 설정해줘" 라고 말하면 된다.
+저장은 에이전트에게 "Graph 설정해줘" 라고 요청하여 진행한다.
 """
 
 from __future__ import annotations
@@ -104,7 +104,7 @@ def keychain_set(service: str, value: str) -> str:
     값은 인자로만 오간다. 이 함수는 값을 로그에 남기지 않는다.
     """
     if not value or not value.strip():
-        raise ValueError("빈 값은 저장하지 않는다")
+        raise ValueError("빈 값은 저장하지 않습니다")
     value = value.strip()
 
     if sys.platform == "darwin":
@@ -131,20 +131,20 @@ def keychain_set(service: str, value: str) -> str:
             raise RuntimeError(f"Windows DPAPI 저장 실패: {proc.stderr.strip()}")
         return f"Windows 자격 저장소 (DPAPI, {path.parent})"
 
-    # 여기까지 왔으면 macOS 도 Windows 도 아니다. 평문 파일에 쓰지 않는다.
-    # 조용히 어딘가에 저장한 척하는 것이 가장 나쁘다: 본부장은 저장됐다고
-    # 믿고, 값은 암호화 없이 디스크에 남는다.
+    # 이 지점은 macOS, Windows 외의 플랫폼이다. 평문 파일에 쓰지 않는다.
+    # 저장된 것처럼 조용히 처리하는 것은 가장 위험하다: 본부장은 저장된 것으로
+    # 인식하지만, 값은 암호화 없이 디스크에 남는다.
     env_name = _env_name_for(service)
     hint = f"export {env_name}=..." if env_name else "해당 환경변수를 설정"
     raise RuntimeError(
-        f"이 플랫폼({sys.platform})에는 쓸 수 있는 보안 저장소가 없습니다.\n"
+        f"이 플랫폼({sys.platform})에는 사용할 수 있는 보안 저장소가 없습니다.\n"
         f"  평문 파일에는 저장하지 않습니다.\n"
-        f"  값을 환경변수로 주십시오: {hint}"
+        f"  값을 환경변수로 지정하십시오: {hint}"
     )
 
 
 def mask(value: str) -> str:
-    """로그와 화면에 쓸 마스킹 형태. 앞 4자 + 뒤 4자만."""
+    """로그와 화면 표시용 마스킹 형태. 앞 4자와 뒤 4자만 노출한다."""
     v = (value or "").strip()
     if len(v) <= 10:
         return "*" * len(v)

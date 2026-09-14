@@ -6,7 +6,7 @@
 
   1. 설정된 YouTube 채널 (videos 탭 RSS + streams 탭), 한국어 자막을
      평문으로 정리
-  2. Hacker News 프런트 페이지 (설정에서 켠 경우). 기사보다 코멘트가 정보다
+  2. Hacker News 프런트 페이지 (설정에서 켠 경우). 기사 본문보다 코멘트에 정보가 많다
 
 브리핑 세션이 입력으로 읽는 마크다운 묶음 하나를 쓴다.
 소스가 하나도 설정되지 않았으면 아무것도 만들지 않고 그렇게 알린다.
@@ -226,7 +226,7 @@ def collect_hn(n_stories, n_comments):
             if kid.get("deleted") or kid.get("dead") or not kid.get("text"):
                 continue
             entry = {"by": kid.get("by", "?"), "text": strip_html(kid["text"]), "replies": []}
-            # One level of replies: disagreement usually lives here.
+            # One level of replies: dissenting views usually appear here.
             reply_ids = (kid.get("kids") or [])[:2]
             for reply in (hn_item(r) for r in reply_ids):
                 if reply and reply.get("text") and not reply.get("deleted"):

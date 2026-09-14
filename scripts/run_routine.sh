@@ -2,7 +2,7 @@
 # 무인 루틴 실행 (macOS / Linux 참고용. 본부장 PC 는 Windows 이므로 1순위는
 # run_routine.ps1 이다)
 #
-# 사람이 화면 앞에 없는 상태로 돈다. 확인이 필요한 행동은 시도하지 않는다
+# 사용자가 자리에 없는 상태에서 실행된다. 확인이 필요한 행동은 시도하지 않는다
 # (SECURITY.md §7). 조회하고 파일로 남기는 것까지만 한다.
 #
 #   ./scripts/run_routine.sh morning-brief
@@ -79,10 +79,9 @@ fi
 } >> "$LOGFILE"
 
 # --permission-mode acceptEdits: 파일 저장을 통과시킨다.
-# 주의: 발송 확인 게이트는 2026-09-10 에 제거했다. 무인 실행 중 루틴이
-# 메일이나 Teams 발송을 부르면 아무도 보지 않는 시각에 그대로 나간다.
-# 루틴 8종은 조회와 파일 작성만 하도록 되어 있으나, 새 루틴을 추가할 때
-# 발송을 넣지 않도록 주의한다 (HARNESS.md 6절 축소 운영 참고).
+# Graph 쓰기(발송, 일정, 파일 변경)는 confirm_graph_writes.py 가 확인을 요구하고,
+# 무인 실행에는 답할 사람이 없으므로 실행되지 않는다. Confluence, Jira 쓰기는
+# 훅이 보지 않으므로 새 루틴에 넣지 않는다.
 "$CLAUDE_BIN" -p "/$ROUTINE" \
   --permission-mode acceptEdits \
   < /dev/null >> "$LOGFILE" 2>&1

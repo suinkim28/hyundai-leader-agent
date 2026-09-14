@@ -1,6 +1,6 @@
 ﻿# 무인 루틴 실행 (Windows)
 #
-# 사람이 화면 앞에 없는 상태로 돈다. 확인이 필요한 행동은 시도하지 않는다
+# 사용자가 자리에 없는 상태에서 실행된다. 확인이 필요한 행동은 시도하지 않는다
 # (SECURITY.md §7). 조회하고 파일로 남기는 것까지만 한다.
 #
 #   .\scripts\run_routine.ps1 morning-brief
@@ -29,7 +29,7 @@
 # Windows PowerShell 5.1(이 스크립트를 여는 기본 powershell.exe)은 BOM 이
 # 없는 .ps1 파일을 시스템 코드페이지(한국어 Windows는 cp949)로 읽는다.
 # 그러면 이 파일 안의 한글 문자열이 실행 시점에 이미 깨진 채로 해석된다
-# (예: "루틴 시작" 이 로그에 "猷⑦떞 ?쒖옉" 처럼 남았던 사고, 2026-09-09).
+# (예: "루틴 시작" 이 로그에 "猷⑦떞 ?쒖옉" 처럼 기록된 사례, 2026-09-09).
 # PowerShell 7+(pwsh.exe)은 이 문제가 없지만, 배포 대상이 둘 다일 수 있어
 # 가장 안전한 값인 BOM 있는 UTF-8 로 통일한다.
 #
@@ -94,8 +94,9 @@ CLI: $ClaudeBin
 "@
 
 # --permission-mode acceptEdits: 파일 저장을 통과시킨다.
-# 주의: 발송 확인 게이트는 2026-09-10 에 제거했다. 무인 실행 중 루틴이
-# 발송을 부르면 아무도 보지 않는 시각에 그대로 나간다 (HARNESS.md 6절).
+# Graph 쓰기(발송, 일정, 파일 변경)는 confirm_graph_writes.py 가 확인을 요구하고,
+# 무인 실행에는 답할 사람이 없으므로 실행되지 않는다. Confluence, Jira 쓰기는
+# 훅이 보지 않으므로 새 루틴에 넣지 않는다.
 & $ClaudeBin -p "/$Routine" --permission-mode acceptEdits 2>&1 |
     Out-File -FilePath $LogFile -Append -Encoding UTF8
 $Status = $LASTEXITCODE

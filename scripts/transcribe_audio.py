@@ -3,16 +3,16 @@
 
 외부 전송 고지
 --------------
-이 스크립트는 **음성 파일을 OpenAI 서버로 업로드합니다.** 사내 회의 녹음을
-외부로 내보내는 행위이므로, 사내 정보보호 정책상 허용되는지 먼저 확인한
-뒤에만 사용하십시오. 확인 전에는 R7 을 본부장이 직접 작성한 메모나
-Teams, OneNote 기록으로 진행합니다.
+이 스크립트는 **음성 파일을 OpenAI 서버로 업로드한다.** 사내 회의 녹음의
+외부 반출에 해당하므로, 사내 정보보호 정책상 허용 여부를 먼저 확인한 뒤에만
+사용한다. 확인 전에는 R7 을 본부장이 직접 작성한 메모나 Teams, OneNote
+기록으로 진행한다.
 
 전문 용어 교정
 --------------
-자주 틀리는 고유명사는 코드가 아니라
-`knowledge_base/transcription_glossary.txt` 에 한 줄에 하나씩 적습니다.
-본부마다 용어가 다르므로 코드에는 두지 않습니다.
+자주 오인식되는 고유명사는 코드가 아니라
+`knowledge_base/transcription_glossary.txt` 에 한 줄에 하나씩 기재한다.
+본부마다 용어가 다르므로 코드에는 두지 않는다.
 """
 
 from __future__ import annotations
@@ -46,7 +46,7 @@ MAX_UPLOAD_BYTES = 24 * 1024 * 1024
 MIN_CHUNK_SECONDS = 300
 TARGET_CHUNK_RATIO = 0.8
 # 용어는 코드가 아니라 knowledge_base/transcription_glossary.txt 에 둔다.
-# 본부마다 다르고, 사람 이름이 코드에 박히면 다른 본부장에게 그대로 따라간다.
+# 본부마다 다르며, 인명이 코드에 포함되면 다른 본부장 환경에도 그대로 전달된다.
 DEFAULT_TERMS: list[str] = []
 
 

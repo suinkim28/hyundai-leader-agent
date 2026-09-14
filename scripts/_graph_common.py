@@ -31,13 +31,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 #
 # Python 은 certifi 번들만 신뢰하므로, 프록시가 Graph HTTPS 를 가로채 자체 CA
 # 인증서를 내밀면 CERTIFICATE_VERIFY_FAILED 로 거부한다. truststore 는 OS
-# 인증서 저장소(Windows/macOS/Linux)를 그대로 쓰도록 ssl 모듈을 바꿔치기해
-# 실제 CA(프록시든 공인 CA든)를 검증한다 — 검증을 끄는 것이 아니라 신뢰
-# 소스만 바꾸는 것이라 프록시가 없는 환경에서도 그대로 동작한다.
+# 인증서 저장소(Windows/macOS/Linux)를 사용하도록 ssl 모듈을 교체하여
+# 실제 CA(프록시 또는 공인 CA)를 검증한다. 검증을 끄는 것이 아니라 신뢰
+# 소스만 바꾸므로 프록시가 없는 환경에서도 동일하게 동작한다.
 #
-# 모든 Graph 스크립트가 이 파일을 import 하므로 여기 한 곳에서만 걸면
-# 전체에 적용된다. 미설치 PC 는 오늘과 동일하게 동작한다 (설치돼 있어야만
-# 프록시 환경의 오류가 사라진다).
+# 모든 Graph 스크립트가 이 파일을 import 하므로 이곳에서 한 번만 적용하면
+# 전체에 반영된다. 미설치 PC 는 기존과 동일하게 동작한다 (설치된 경우에만
+# 프록시 환경의 오류가 해소된다).
 try:
     import truststore
     truststore.inject_into_ssl()
@@ -215,9 +215,9 @@ def keychain_get(service: str) -> str:
     except Exception:
         pass
 
-    # `secret_store` 가 아는 곳에 없으면 없는 것으로 본다. 다른 경로를
-    # 뒤지지 않는다: 같은 PC 의 다른 워크스페이스가 쓰던 토큰을 주워 오면
-    # 어느 계정으로 도는지 알 수 없게 된다.
+    # `secret_store` 가 관리하는 위치에 없으면 없는 것으로 본다. 다른 경로는
+    # 탐색하지 않는다: 같은 PC 의 다른 워크스페이스 토큰을 가져오면
+    # 어느 계정으로 실행되는지 확인할 수 없게 된다.
     return ""
 
 
@@ -260,7 +260,7 @@ def get_secret(env_name: str, keychain_service: str, *, required: bool = True) -
 def set_refresh_token(value: str) -> None:
     os.environ[ENV_REFRESH_TOKEN] = value
     # Keychain is the single source of truth; .env was retired 2026-08-27
-    # after an agent clobbered it and four live secrets had to be recovered.
+    # after an agent overwrote it and four active secrets had to be recovered.
     try:
         keychain_set(KEYCHAIN_REFRESH_TOKEN, value)
     except RuntimeError as exc:
@@ -411,7 +411,7 @@ class AuthCallbackHandler(BaseHTTPRequestHandler):
             )
         else:
             self.wfile.write(
-                b"<html><body><h2>Authentication failed.</h2><p>You can close this tab and return to Codex.</p></body></html>"
+                b"<html><body><h2>Authentication failed.</h2><p>You can close this tab and return to Agent.</p></body></html>"
             )
 
     def log_message(self, format: str, *args: object) -> None:
@@ -490,8 +490,8 @@ def get_auth_code_token(tenant_id: str, client_id: str, client_secret: str | Non
     except Exception:
         opened = False
     if not opened:
-        # macOS 참고 경로. webbrowser.open() 이 이미 대부분의 플랫폼(Windows
-        # 포함)을 처리하므로 이건 실패했을 때의 보강일 뿐이다.
+        # macOS 보조 경로. webbrowser.open() 이 대부분의 플랫폼(Windows
+        # 포함)을 처리하므로 이는 실패 시의 보완 수단이다.
         try:
             subprocess.run(["open", auth_url], check=False, capture_output=True, text=True)
         except Exception:

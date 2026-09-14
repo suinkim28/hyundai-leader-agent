@@ -3,9 +3,9 @@
 
 왜 이것이 있는가
 ----------------
-세션 당일에 "메일이 안 읽힌다"를 발견하면 이미 늦다. 승인 하나가 막히면
-워크플로 여러 개가 통째로 사라지는데, 그 사실을 세션 시작 후에 알게 되면
-본부장 앞에서 복구할 방법이 없다.
+세션 당일에 메일 조회 불가를 발견하면 대응할 시간이 없다. 승인 하나가
+막히면 여러 워크플로가 함께 중단되며, 이를 세션 시작 후에 알게 되면
+현장에서 복구할 방법이 없다.
 
 그래서 이 스크립트는 **되는 것을 확인하는 도구가 아니라, 안 되는 것을
 D-3에 찾아내는 도구**다. 각 항목에 "막히면 무엇을 잃는가"와 "대신 무엇을
@@ -126,7 +126,7 @@ def _graph_token(client_id, tenant_id, client_secret):
 
     브라우저를 열지 않는다. `get_auth_code_token()` 을 인자 없이 부르면
     실패하고 (그 함수는 tenant_id, client_id 를 요구한다), 실패하면 여기서
-    바로 대화형 로그인 화면을 띄워 버린다 — 진단 스크립트가 할 일이 아니다.
+    바로 대화형 로그인 화면을 띄운다. 이는 진단 스크립트의 역할이 아니다.
     그래서 refresh token 교환만 직접 재현한다.
     """
     try:
@@ -293,15 +293,21 @@ def check_personalization():
 
 
 def check_send_gate():
-    """발송 확인 게이트는 없다. 그 사실을 화면에 남긴다.
+    """Graph 쓰기 확인 훅이 제자리에 등록돼 있는가.
 
-    없는 안전장치를 있다고 믿는 상태가 없는 것보다 나쁘다. 진단이
-    조용하면 본부장은 여전히 확인 창이 뜬다고 생각한다.
+    등록만 본다. 하네스가 실제로 훅을 부르는지는 /selftest 가 본다.
     """
+    hook = ROOT / ".claude" / "hooks" / "confirm_graph_writes.py"
+    try:
+        registered = "confirm_graph_writes.py" in (ROOT / ".claude" / "settings.json").read_text(encoding="utf-8")
+    except OSError:
+        registered = False
+    if hook.exists() and registered:
+        return Check("Graph 쓰기 확인", OK, "훅 등록됨. 실제 동작은 /selftest 로 확인")
     return Check(
-        "발송 확인 게이트", WARN, "없음",
-        lost="메일, Teams 발송과 캘린더 변경이 확인 없이 실행됩니다",
-        fallback="막아야 하면 HARNESS.md 6절 축소 운영, 또는 .claude/graph_scopes.txt 의 Send 권한 3줄을 주석 처리",
+        "Graph 쓰기 확인", WARN, "훅 없음" if not hook.exists() else "settings.json 에 등록 안 됨",
+        lost="메일, Teams 발송과 일정, 파일 변경이 확인 없이 실행됩니다",
+        fallback="스켈레톤의 .claude/ 를 다시 복사. 급하면 .claude/graph_scopes.txt 의 Send 권한 3줄을 주석 처리",
     )
 
 

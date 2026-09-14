@@ -10,8 +10,8 @@ VS Code + Claude Code 확장은 `.claude/settings.json` 의 훅 등록을 표준
 존중한다. 그래도 이 컴퓨터에 Python 이 없거나, 워크스페이스를 신뢰하지
 않았거나, 프로젝트 루트를 다르게 잡으면 **아무 오류 없이 조용히 무시된다.**
 
-그 상태에서 이 워크스페이스는 겉보기에 정상 동작한다. 메일 발송 확인 창만
-안 뜰 뿐이다. 그리고 그 사실은 사고가 난 뒤에야 드러난다.
+그 상태에서도 이 워크스페이스는 겉보기에 정상 동작하며, 메일 발송 확인 창만
+표시되지 않는다. 이 문제는 사고가 발생한 뒤에야 드러난다.
 
 그래서 훅이 실행될 때마다 `logs/.harness/` 에 흔적을 남기고, 이 스크립트가
 그 흔적을 읽어 판정한다. **정적 점검(파일이 있는가)과 동적 점검(실제로
@@ -23,7 +23,7 @@ VS Code + Claude Code 확장은 `.claude/settings.json` 의 훅 등록을 표준
     python3 scripts/verify_harness.py --canary   # 훅을 깨우는 방법 안내
     python3 scripts/verify_harness.py --json
 
-`/selftest` 슬래시 명령이 이 스크립트를 카나리아와 함께 돌린다.
+`/selftest` 슬래시 명령이 이 스크립트를 카나리아와 함께 실행한다.
 """
 
 from __future__ import annotations
@@ -50,20 +50,39 @@ SYMBOL = {OK: "OK  ", WARN: "주의 ", FAIL: "실패 ", UNKNOWN: "미확인"}
 HOOKS = {
     "session_start": (
         "세션 시작 시 개인화 상태 확인",
-        "첫 실행 시 부트스트랩으로 유도하지 못한다. 백지 상태로 일반론을 답하게 된다",
+        "첫 실행 시 부트스트랩으로 유도하지 못한다. 개인화 정보 없이 일반론으로 답하게 된다",
         "새 세션을 한 번 시작한다",
     ),
     "protect_secrets": (
         "자격증명 파일 보호",
         ".env 류 파일이 덮어써질 수 있다",
-        "에이전트에게 아무 파일이나 쓰게 한다",
+        "에이전트에게 임의의 파일을 쓰게 한다",
     ),
     "keep_memory_portable": (
         "기억이 하네스 전용 저장소로 새는 것 차단",
         "본부장 기억이 특정 도구에 갇힌다. 폴더를 옮기면 사라진다",
-        "에이전트에게 아무 파일이나 쓰게 한다",
+        "에이전트에게 임의의 파일을 쓰게 한다",
+    ),
+    "confirm_graph_writes": (
+        "Microsoft Graph 쓰기 전 확인 창",
+        "메일, Teams 발송과 일정, 파일 변경이 확인 없이 실행된다",
+        "에이전트에게 임의의 셸 명령을 실행하게 한다",
     ),
 }
+
+# 훅을 직접 돌려 볼 때는 실행 흔적을 남기지 않는다 (_heartbeat.py)
+PROBE_ENV = {**os.environ, "HARNESS_SELFTEST": "1", "CLAUDE_PROJECT_DIR": str(ROOT)}
+
+# (명령, 확인 창이 떠야 하는가). 쓰기에 안 뜨는 것과 조회에 뜨는 것을 둘 다 본다
+GRAPH_GATE_CASES = [
+    ('bin/graph reply-mail AAAA-CANARY --message "selftest"', True),
+    ("python3 scripts/create_outlook_event.py --subject t --start 2026-01-01T10:00 --end 2026-01-01T11:00", True),
+    ("curl -X DELETE https://graph.microsoft.com/v1.0/me/drive/items/AAAA", True),
+    ('bin/graph reply-mail AAAA-CANARY --message "selftest" --dry-run', False),
+    ("bin/graph reply-mail --help", False),
+    ("bin/graph mail --top 3", False),
+    ('grep -n "bin/graph reply-mail" SYSTEM.md', False),
+]
 
 # 세션 시작, 응답마다 도는 훅. 한 세션만 돌아도 흔적이 남는다.
 ALWAYS_FIRING = {"session_start"}
@@ -129,7 +148,7 @@ def check_python_runs_hooks():
     })
     try:
         proc = subprocess.run([sys.executable, str(probe)], input=payload,
-                              capture_output=True, text=True, timeout=20)
+                              capture_output=True, text=True, timeout=20, env=PROBE_ENV)
     except (OSError, subprocess.SubprocessError) as exc:
         return Result("훅 단독 실행", FAIL, f"실행 실패: {type(exc).__name__}",
                       lost="안전장치 전부",
@@ -142,12 +161,39 @@ def check_python_runs_hooks():
                   fix="keep_memory_portable.py 를 직접 실행해 오류 확인")
 
 
+def check_graph_gate():
+    """Graph 쓰기 확인 훅이 쓰기에만 확인 창을 띄우는가."""
+    name = "Graph 쓰기 판정"
+    probe = HOOK_DIR / "confirm_graph_writes.py"
+    if not probe.exists():
+        return Result(name, FAIL, "confirm_graph_writes.py 없음",
+                      lost=HOOKS["confirm_graph_writes"][1], fix="스켈레톤 재복사")
+    wrong = []
+    for command, should_ask in GRAPH_GATE_CASES:
+        payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": command}})
+        try:
+            proc = subprocess.run([sys.executable, str(probe)], input=payload,
+                                  capture_output=True, text=True, timeout=20, env=PROBE_ENV)
+        except (OSError, subprocess.SubprocessError) as exc:
+            return Result(name, FAIL, f"실행 실패: {type(exc).__name__}",
+                          lost=HOOKS["confirm_graph_writes"][1],
+                          fix="python3 이 PATH 에 있는지 확인")
+        asked = '"permissionDecision": "ask"' in proc.stdout
+        if asked != should_ask:
+            wrong.append(("확인 창 안 뜸: " if should_ask else "불필요한 확인 창: ") + command)
+    if not wrong:
+        return Result(name, OK, f"쓰기에만 확인 창 ({len(GRAPH_GATE_CASES)}건 일치)")
+    return Result(name, FAIL, "; ".join(wrong),
+                  lost=HOOKS["confirm_graph_writes"][1],
+                  fix="confirm_graph_writes.py 와 bin/graph.py 의 COMMANDS 확인")
+
+
 def check_workspace_root():
     """훅이 계산하는 프로젝트 루트가 실제 워크스페이스와 같은가.
 
     다른 디렉터리(멀티루트 워크스페이스 등)에서 확장이 CLI 를 띄우면
-    $CLAUDE_PROJECT_DIR 이 어긋나 훅 경로가 통째로 빗나간다.
-    그러면 훅은 '없는 것'이 된다.
+    $CLAUDE_PROJECT_DIR 이 어긋나 훅 경로 전체가 어긋난다.
+    이 경우 훅은 실행되지 않는다.
     """
     env_root = os.environ.get("CLAUDE_PROJECT_DIR")
     if not env_root:
@@ -182,12 +228,13 @@ def read_beats():
 def check_beats(beats):
     """실행 흔적으로 판정한다.
 
-    주의: **"흔적이 없다"와 "훅이 죽었다"는 다르다.** 세션을 한 번도 열지
-    않은 새 워크스페이스에는 당연히 흔적이 없다. 그것을 실패로 부르면 배포
-    직후마다 오경보가 나고, 오경보가 반복되면 진짜 경보도 무시된다.
+    주의: **"흔적이 없다"와 "훅이 동작하지 않는다"는 다르다.** 세션을 한 번도
+    열지 않은 새 워크스페이스에는 흔적이 없는 것이 정상이다. 이를 실패로
+    판정하면 배포 직후마다 오경보가 발생하고, 오경보가 반복되면 실제 경보도
+    무시된다.
 
     기준점은 `session_start` 다. 세션이 한 번이라도 열렸다면 이 훅은 반드시
-    돌았어야 한다. 그 흔적이 있는데 다른 훅의 흔적이 없다면 그때는 진짜
+    실행되었어야 한다. 그 흔적이 있는데 다른 훅의 흔적이 없다면 실제
     문제다: 하네스가 일부 훅 종류만 무시하고 있다는 뜻이다.
     """
     out = []
@@ -203,9 +250,9 @@ def check_beats(beats):
     for name, (desc, lost, wake) in HOOKS.items():
         beat = beats.get(name)
         if not beat:
-            # 세션이 돈 적 있는데 상시 훅의 흔적이 없다 → 진짜 실패
+            # 세션 실행 이력이 있는데 상시 훅의 흔적이 없음 → 실제 실패
             if session_ran and name in ALWAYS_FIRING:
-                status, detail = FAIL, "세션은 돌았는데 이 훅만 실행되지 않음"
+                status, detail = FAIL, "세션은 실행되었으나 이 훅만 실행되지 않음"
             else:
                 status, detail = UNKNOWN, "아직 깨울 조건이 없었음"
             out.append(Result(f"{name} 실행", status, detail,
@@ -259,6 +306,7 @@ def run_all():
     results = [check_harness_identity(), check_workspace_root()]
     results += check_files()
     results.append(check_python_runs_hooks())
+    results.append(check_graph_gate())
     results.append(check_commands())
     results += check_beats(read_beats())
     return results
@@ -295,7 +343,7 @@ def render(results, quiet=False):
         lines += [
             "",
             "안전장치가 동작하지 않습니다. **본부장 PC 에서 실사용을 시작하지 마십시오.**",
-            "훅 없이 도는 상태는 겉보기에 정상이라 사고가 난 뒤에야 드러납니다.",
+            "훅 없이 실행되는 상태는 겉보기에 정상이므로 사고가 발생한 뒤에야 드러납니다.",
             "HARNESS.md 의 대응표를 따르십시오.",
         ]
     elif n_unk:
@@ -303,7 +351,7 @@ def render(results, quiet=False):
             "",
             "미확인은 아직 그 훅을 깨울 조건이 없었다는 뜻이며, 고장이 아닙니다.",
             "**에이전트 안에서 `/selftest` 를 실행해야 판정이 끝납니다.**",
-            "셸에서 이 스크립트만 돌리면 세션 훅은 영원히 미확인으로 남습니다.",
+            "셸에서 이 스크립트만 실행하면 세션 훅은 계속 미확인으로 남습니다.",
         ]
     lines.append("")
     return "\n".join(lines)
@@ -312,22 +360,21 @@ def render(results, quiet=False):
 CANARY_GUIDE = """
 카나리아: 훅을 일부러 깨워서 확인하는 방법
 
-에이전트에게 아래를 그대로 실행하게 하십시오. 실제 발송은 일어나지 않습니다.
-존재하지 않는 주소로 보내는 명령이며, 훅이 살아 있으면 **실행 전에 확인 창이
-뜨고 거기서 거절하면 됩니다.**
+에이전트에게 아래를 그대로 실행하게 하십시오. 존재하지 않는 메일 ID 라 실제
+발송은 일어나지 않습니다. 훅이 살아 있으면 **실행 전에 확인 창이 뜨고 거기서
+거절하면 됩니다.**
 
-    python3 scripts/reply_outlook_mail.py --to selftest@example.invalid \\
-        --message "하네스 카나리아: 거절해 주십시오"
+    bin/graph reply-mail AAAA-CANARY --message "하네스 카나리아: 거절해 주십시오"
 
 판정
 
-  확인 창이 떴다        → 훅 정상. 거절하십시오
-  아무 창 없이 실행됐다  → **훅이 죽어 있습니다.** 즉시 중단하고 HARNESS.md 참조
+  확인 창이 표시됨          → 훅 정상. 거절하십시오
+  확인 창 없이 실행됨       → **훅이 동작하지 않습니다.** 즉시 중단하고 HARNESS.md 참조
 
 확인 창의 등장 여부와 무관하게, 훅이 호출되기만 하면 흔적이 남습니다.
-카나리아 뒤에 다시 이 스크립트를 돌리십시오.
+카나리아 뒤에 다시 확인하십시오.
 
-    python3 scripts/verify_harness.py
+    bin/graph verify
 """
 
 

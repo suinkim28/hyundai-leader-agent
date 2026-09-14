@@ -6,7 +6,7 @@
 **에이전트다.** 본부장은 터미널을 열지 않는다. 대화로 값을 말하면 에이전트가
 이 스크립트를 호출해 저장한다.
 
-    본부장 : "설정해줘. Client ID 는 ..., Tenant ID 는 ..., Secret 은 ..."
+    본부장 : "설정해 주세요. Client ID 는 ..., Tenant ID 는 ..., Secret 은 ..."
     에이전트: python3 scripts/setup_credentials.py --stdin <<'JSON'
               {"client_id": "...", "tenant_id": "...", "client_secret": "..."}
               JSON
@@ -108,8 +108,8 @@ def main() -> int:
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--stdin", action="store_true",
-                   help="JSON 을 표준입력으로 받는다 (기본. 생략해도 같다)")
-    g.add_argument("--check", action="store_true", help="저장 상태만 확인한다")
+                   help="JSON 을 표준입력으로 받습니다 (기본값, 생략 가능)")
+    g.add_argument("--check", action="store_true", help="저장 상태만 확인합니다")
     args = ap.parse_args()
 
     if args.check:
@@ -117,7 +117,7 @@ def main() -> int:
 
     raw = sys.stdin.read().strip()
     if not raw:
-        print("표준입력이 비어 있습니다. JSON 을 넘기십시오:\n"
+        print("표준입력이 비어 있습니다. JSON 을 전달하십시오:\n"
               '  {"client_id": "...", "tenant_id": "...", "client_secret": "..."}',
               file=sys.stderr)
         return 2

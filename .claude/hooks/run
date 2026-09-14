@@ -1,12 +1,12 @@
 #!/bin/sh
-# 훅 실행기.  Windows 와 macOS 에서 같은 한 줄로 훅을 부르기 위해 있다.
+# 훅 실행기. Windows 와 macOS 에서 동일한 명령으로 훅을 호출한다.
 #
-# 왜 필요한가
-#   settings.json 에 `python3 ...` 라고 적으면 Windows 에서 훅이 통째로
-#   실행되지 않는다. python.org 설치본은 python3 를 만들지 않기 때문이다.
-#   훅이 실행되지 않으면 발송 확인 게이트가 사라진다. 조용히 사라진다.
+# 배경
+#   settings.json 에 `python3 ...` 로 등록하면 Windows 에서 훅 전체가
+#   실행되지 않는다. python.org 설치본은 python3 명령을 생성하지 않기 때문이다.
+#   훅이 실행되지 않으면 발송 확인 게이트가 오류 표시 없이 무력화된다.
 #
-# 쓰는 법
+# 사용법
 #   .claude/hooks/run <스크립트파일명> [인자...]
 set -u
 DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -17,21 +17,21 @@ shift
 # 어긋나 훅 메시지의 한글이 깨진다. PYTHONUTF8=1 로 항상 UTF-8 출력을 강제한다.
 export PYTHONUTF8=1
 
-# 순서 주의: py 를 가장 먼저 찾는다. Windows 10/11 은 실제 Python 이
-# 없어도 python.exe/python3.exe 가짜 "App Execution Alias" 를 PATH 에
-# 기본으로 깔아 두고, python.org/winget 설치본은 python3 라는 이름을
-# 만들지 않는다. python3 를 먼저 찾으면 늘 이 가짜만 잡혀 훅이 죽은
-# 것처럼 보인다 (2026-09-09 실제로 겪음). bin/graph 와 같은 순서로 맞춘다.
+# 탐색 순서 유의: py 를 가장 먼저 찾는다. Windows 10/11 은 실제 Python 이
+# 없어도 python.exe/python3.exe 스텁("App Execution Alias")을 PATH 에
+# 기본 등록하며, python.org/winget 설치본은 python3 명령을 생성하지
+# 않는다. python3 를 먼저 찾으면 항상 이 스텁이 선택되어 훅이 동작하지
+# 않는 것처럼 보인다 (2026-09-09 발생). bin/graph 와 같은 순서를 따른다.
 for PY in py python3 python; do
   command -v "$PY" >/dev/null 2>&1 || continue
   if [ "$PY" = "py" ]; then
     exec py -3 "$SCRIPT" "$@"
   fi
-  # python3/python 후보가 가짜 스텁이 아닌지 확인한다 (bin/graph 참고).
+  # python3/python 후보가 스텁이 아닌지 확인한다 (bin/graph 참고).
   "$PY" -c "" >/dev/null 2>&1 || continue
   exec "$PY" "$SCRIPT" "$@"
 done
 
 echo "Python 을 찾지 못해 훅을 실행하지 못했습니다: $1" >&2
-echo "  python.org 에서 설치하고 'Add python.exe to PATH' 를 체크하십시오." >&2
+echo "  python.org 에서 Python 을 설치하고, 설치 화면에서 'Add python.exe to PATH' 를 선택하십시오." >&2
 exit 1
