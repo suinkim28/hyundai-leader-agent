@@ -155,6 +155,25 @@ bin/graph reply-mail <id> --message "테스트" --dry-run
   형성된 구조). `_graph_common.py` 로 옮기고 `fetch_teams_message.py` 는 Teams 조회만
   남겼다. 옮긴 18개 함수 중 13개는 그대로, 5개는 위 PKCE·브라우저·DPAPI 변경
 
+### 2026-09-17: Windows 에서 훅이 동작하지 않음
+Windows 테스트에서 안전 훅이 동작하지 않았다. macOS 에서 조건을 재현해 원인을 좁혔다.
+- **실행기가 조용히 통과시켰다**: PreToolUse 훅은 종료 코드 2 만 차단이고 1 은 도구를
+  그대로 실행한다. `.claude/hooks/run` 이 Python 을 못 찾으면 1 로 끝나 확인 창 없이
+  통과됐다. 이제 확인 창(`ask`)을 띄우고, SessionStart 에는 경고를 넣는다
+- **PATH 가 Windows 형식인 PC**(HARNESS.md §9)에서는 `dirname` 부터 실패했다. 실행기를
+  셸 내장 기능만으로 다시 쓰고, PATH 에서 못 찾으면 `%LOCALAPPDATA%\Programs\Python\`,
+  `py.exe` 설치 위치를 직접 찾는다. 오류 안내문도 `set -u` 로 깨지던 것을 고쳤다
+- **줄바꿈**: `.gitattributes` 가 없어 Windows git 이 `run` 을 CRLF 로 받으면 `set -u` 에서
+  실패했다. sh 파일은 LF, `.cmd` 는 CRLF 로 고정하고 `verify_harness.py` 가 CRLF 를 잡는다
+- **PowerShell 도구**: Windows 의 Claude Code 에는 PowerShell 도구가 있는데
+  `protect_secrets`, `keep_memory_portable` 매처에 빠져 있었다. 매처에 넣고
+  `Set-Content`, `Copy-Item`, `Remove-Item` 등을 검사한다 (별칭 오탐을 피하려고 PowerShell 명령에만)
+- **역슬래시 경로**: `protect_secrets` 가 `C:\...\.env` 를 못 알아봤다. `keep_memory_portable` 은
+  `$env:USERPROFILE`, Git Bash 의 `/c/Users/...` 형식을 Windows 경로로 맞춘다
+- 실행기의 Python 버전 확인은 3.9 이상이다. 훅은 그걸로 충분하고, `bin/graph` 요구치(3.11)
+  때문에 안전장치까지 끄지 않는다. 본부장 PC 는 3.12 기준
+- 안내 문구의 macOS 전용 `security add-generic-password` 를 `bin/graph setup` 으로 바꿨다
+
 ### 2026-09-10
 - `check_connections.py` 가 토큰 재발급 함수를 인자 없이 불러 항상 "액세스 토큰
   없음"으로 오탐했다. 사용자 상호작용 없는 refresh 로 수정했다

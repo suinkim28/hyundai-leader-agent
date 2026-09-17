@@ -127,6 +127,17 @@ def check_files():
         elif f"{name}.py" not in registered:
             out.append(Result(f"{name}.py", FAIL, "settings.json 에 등록 안 됨",
                               lost=HOOKS[name][1], fix="settings.json 의 hooks 절 확인"))
+    # sh 로 실행되는 진입점이 CRLF 면 첫 줄부터 실패하고, 훅이 조용히 통과된다
+    for rel in (".claude/hooks/run", "bin/graph"):
+        path = ROOT / rel
+        try:
+            crlf = b"\r\n" in path.read_bytes()
+        except OSError:
+            continue
+        if crlf:
+            out.append(Result(rel, FAIL, "줄바꿈이 CRLF 임 (sh 가 실행하지 못함)",
+                              lost="안전장치 전부" if "hooks" in rel else "Graph 조회, 발송",
+                              fix="스켈레톤을 zip 으로 다시 복사하거나, git 이면 .gitattributes 적용 후 다시 체크아웃"))
     if not out:
         out.append(Result("훅 파일, 등록", OK,
                           f"{len(HOOKS)}개 전부 제자리"))

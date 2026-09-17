@@ -78,6 +78,18 @@ BASH_WRITE = [
     re.compile(r"\bmkdir\s+(?:-\S+\s+)*([^\s;|&]+)"),
 ]
 
+# PowerShell (Windows) 에서 파일을 만드는 흔한 형태. 별칭이 bash 인자와 겹치므로
+# PowerShell 도구이거나 powershell/pwsh 를 부르는 명령에만 적용한다.
+PS_WRITE = [
+    re.compile(r"(?i)(?<![\w-])(?:set-content|add-content|out-file|new-item|sc|ac|ni)\s+"
+               r"(?:-(?:path|filepath|literalpath)\s+)?([^\s;|&]+)"),
+    re.compile(r"(?i)-(?:destination|filepath)\s+([^\s;|&]+)"),
+    re.compile(r"(?i)(?<![\w-])(?:copy-item|move-item|cpi|mi|copy|move)\s+(?:-\S+\s+)*\S+\s+([^\s;|&-][^\s;|&]*)"),
+]
+POWERSHELL_CALL = re.compile(r"(?i)\b(?:powershell|pwsh)(?:\.exe)?\b")
+PS_ENV_VAR = re.compile(r"(?i)\$env:(\w+)")
+GIT_BASH_DRIVE = re.compile(r"^/([A-Za-z])(?=/|$)")
+
 # 기억의 저장 위치 안내. 차단만 하면 기록할 내용이 유실된다.
 WHERE_TO_WRITE = (
     "기억은 이 폴더 안의 마크다운 파일에만 기록합니다 (SYSTEM.md 8절). 종류별 위치:\n"
@@ -206,6 +218,10 @@ def verdict(raw_path: str):
     if not path or path.startswith("-"):
         return None
 
+    # PowerShell 의 $env:USERPROFILE 와 Git Bash 의 /c/Users/... 를 Windows 경로로 맞춘다
+    path = PS_ENV_VAR.sub(r"${\1}", path)
+    if os.name == "nt":
+        path = GIT_BASH_DRIVE.sub(lambda m: m.group(1).upper() + ":", path)
     expanded = Path(os.path.expandvars(os.path.expanduser(path)))
     try:
         resolved = (ROOT / expanded).resolve() if not expanded.is_absolute() else expanded.resolve()
@@ -285,11 +301,14 @@ def main():
             return deny(reason)
         return 0
 
-    if tool == "Bash":
+    if tool in ("Bash", "PowerShell"):
         command = data.get("command", "") or ""
         if "ALLOW_OUTSIDE_WRITE=1" in command:
             return 0
-        for pattern in BASH_WRITE:
+        patterns = list(BASH_WRITE)
+        if tool == "PowerShell" or POWERSHELL_CALL.search(command):
+            patterns += PS_WRITE
+        for pattern in patterns:
             for match in pattern.finditer(command):
                 reason = verdict(match.group(1))
                 if reason:

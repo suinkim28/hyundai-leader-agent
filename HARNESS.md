@@ -77,6 +77,8 @@ Claude Code CLI 기반)에서 동작합니다. 본부장 PC 는 모두 Windows �
 | `프로젝트 루트` 불일치 | 이 폴더가 아니라 상위/다른 폴더를 열었음 (멀티루트 워크스페이스 포함) | VS Code 에서 `파일 → 폴더 열기` 로 이 폴더 자체를 단일 루트로 다시 엶 |
 | 조회마다 확인 창 | 워크스페이스 미신뢰 | §4 |
 | `session_start` 만 안 됨 | 세션이 아직 한 번도 열리지 않았음 | 새 대화창을 한 번 시작한 뒤 재확인 |
+| 파일 조작, 셸 명령마다 **"안전 훅을 실행하지 못했습니다" 확인 창** | 훅 실행기가 Python 을 못 찾음. 조용히 통과시키지 않고 확인 창으로 바꾼 것 (2026-09-17) | 위 첫 행과 같음. 설치했는데도 뜨면 `py --version` 과 `%LOCALAPPDATA%\Programs\Python\` 아래 설치 여부 확인 |
+| `.claude/hooks/run` 또는 `bin/graph` 가 **CRLF** | git 이 줄바꿈을 Windows 형식으로 바꿔 받음 | 스켈레톤을 zip 으로 다시 복사. git 이면 `.gitattributes` 가 있는지 확인하고 다시 체크아웃 |
 | `keep_memory_portable` 안 됨 | Python 미설치, 또는 `.claude/hooks/run` 실행 권한 문제 | `.claude/hooks/run keep_memory_portable.py` 를 직접 호출해 오류 메시지 확인 |
 | `protect_secrets` 안 됨 | 위와 동일 | 위와 동일. **가장 심각하므로** 원인을 못 찾으면 §6 축소 운영으로 전환 |
 | `confirm_graph_writes` 안 됨, 또는 `Graph 쓰기 판정` 실패 | 위와 동일, 또는 `bin/graph.py` 의 COMMANDS 형식 변경 | `.claude/hooks/run confirm_graph_writes.py` 로 직접 확인. 원인을 못 찾으면 §6 축소 운영으로 전환 |

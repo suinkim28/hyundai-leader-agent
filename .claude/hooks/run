@@ -6,32 +6,86 @@
 #   실행되지 않는다. python.org 설치본은 python3 명령을 생성하지 않기 때문이다.
 #   훅이 실행되지 않으면 발송 확인 게이트가 오류 표시 없이 무력화된다.
 #
+# 외부 명령을 쓰지 않는다 (2026-09-17)
+#   일부 Windows PC 는 Bash 에 Windows 형식 PATH 가 넘어와 dirname 같은
+#   명령도 찾지 못한다 (HARNESS.md §9). 이 파일은 셸 내장 기능만 쓰고,
+#   PATH 에서 Python 을 못 찾으면 설치 위치를 직접 찾는다.
+#
+# 실패하면 닫는다 (2026-09-17)
+#   PreToolUse 훅이 종료 코드 1 로 끝나면 Claude Code 는 도구를 그대로
+#   실행한다. Python 을 끝내 못 찾으면 확인 창("ask")을 띄워 사람이 보게 한다.
+#
+# 줄바꿈은 반드시 LF 다 (.gitattributes). CRLF 가 되면 `set -u` 부터 실패한다.
+#
 # 사용법
 #   .claude/hooks/run <스크립트파일명> [인자...]
 set -u
-DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-SCRIPT="$DIR/$1"
-shift
+NAME=${1:-}
+[ -n "$NAME" ] && shift
+
+case $0 in
+  */*) DIR=${0%/*} ;;
+  *) DIR=. ;;
+esac
+DIR=$(CDPATH= cd -- "$DIR" && pwd)
+SCRIPT="$DIR/$NAME"
 
 # 한국어 Windows 는 콘솔 코드페이지가 cp949 라 Python 기본 출력 인코딩과
 # 어긋나 훅 메시지의 한글이 깨진다. PYTHONUTF8=1 로 항상 UTF-8 출력을 강제한다.
 export PYTHONUTF8=1
 
+# 훅을 돌릴 수 있는 실제 Python 인지 확인한다. Windows 의 python.exe/python3.exe
+# 스텁("App Execution Alias")은 여기서 실패한다. 훅 자체는 3.9 이상이면 동작한다
+# (bin/graph 는 3.11 이상이 필요하지만, 그것 때문에 안전장치까지 끄지 않는다).
+usable() {
+  "$@" -c "import sys; sys.exit(sys.version_info < (3, 9))" >/dev/null 2>&1
+}
+
+# C:\Users\x -> C:/Users/x  (tr 없이)
+slashes() {
+  _s=$1 _o=
+  while :; do
+    case $_s in
+      *\\*) _o="$_o${_s%%\\*}/"; _s=${_s#*\\} ;;
+      *) printf '%s' "$_o$_s"; return ;;
+    esac
+  done
+}
+
 # 탐색 순서 유의: py 를 가장 먼저 찾는다. Windows 10/11 은 실제 Python 이
-# 없어도 python.exe/python3.exe 스텁("App Execution Alias")을 PATH 에
-# 기본 등록하며, python.org/winget 설치본은 python3 명령을 생성하지
-# 않는다. python3 를 먼저 찾으면 항상 이 스텁이 선택되어 훅이 동작하지
-# 않는 것처럼 보인다 (2026-09-09 발생). bin/graph 와 같은 순서를 따른다.
-for PY in py python3 python; do
+# 없어도 python.exe/python3.exe 스텁을 PATH 에 기본 등록하며, python.org/winget
+# 설치본은 python3 명령을 생성하지 않는다 (2026-09-09 발생). bin/graph 와 같은 순서.
+if command -v py >/dev/null 2>&1 && usable py -3; then
+  exec py -3 "$SCRIPT" "$@"
+fi
+for PY in python3 python; do
   command -v "$PY" >/dev/null 2>&1 || continue
-  if [ "$PY" = "py" ]; then
-    exec py -3 "$SCRIPT" "$@"
-  fi
-  # python3/python 후보가 스텁이 아닌지 확인한다 (bin/graph 참고).
-  "$PY" -c "" >/dev/null 2>&1 || continue
+  usable "$PY" || continue
   exec "$PY" "$SCRIPT" "$@"
 done
 
-echo "Python 을 찾지 못해 훅을 실행하지 못했습니다: $1" >&2
-echo "  python.org 에서 Python 을 설치하고, 설치 화면에서 'Add python.exe to PATH' 를 선택하십시오." >&2
-exit 1
+# PATH 로 못 찾았다. Windows 기본 설치 위치를 직접 확인한다.
+LAD=$(slashes "${LOCALAPPDATA:-}")
+SYS=$(slashes "${SystemRoot:-${SYSTEMROOT:-${WINDIR:-}}}")
+PF=$(slashes "${ProgramFiles:-${PROGRAMFILES:-}}")
+for PY in "$LAD/Programs/Python/Launcher/py.exe" "$SYS/py.exe"; do
+  [ -f "$PY" ] && usable "$PY" -3 && exec "$PY" -3 "$SCRIPT" "$@"
+done
+FOUND=
+for PY in "$LAD"/Programs/Python/Python3*/python.exe "$PF"/Python3*/python.exe; do
+  [ -f "$PY" ] && usable "$PY" && FOUND=$PY
+done
+[ -n "$FOUND" ] && exec "$FOUND" "$SCRIPT" "$@"
+
+# 끝내 못 찾았다. 조용히 통과시키지 않는다.
+MSG="Python 을 찾지 못해 안전 훅($NAME)을 실행하지 못했습니다. python.org 에서 설치하고 'Add python.exe to PATH' 를 선택한 뒤 VS Code 를 다시 시작하십시오 (HARNESS.md)."
+echo "$MSG" >&2
+case $NAME in
+  session_start.py)
+    # 세션 시작 문맥에 넣어 에이전트가 먼저 알리게 한다
+    echo "[안전장치 미작동] $MSG 사용자에게 이 사실을 가장 먼저 알리십시오."
+    exit 0 ;;
+  *)
+    printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"%s 이 도구 호출은 안전 검사를 거치지 않았습니다. 내용을 직접 확인한 뒤에만 승인하십시오."}}\n' "$MSG"
+    exit 0 ;;
+esac
