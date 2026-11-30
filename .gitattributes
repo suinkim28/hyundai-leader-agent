@@ -16,3 +16,7 @@ bin/graph text eol=lf
 *.pdf binary
 *.png binary
 *.jpg binary
+
+# Offline diarizer AI model weights (Git LFS)
+addons/offline-diarizer/resources/models/**/*.bin filter=lfs diff=lfs merge=lfs -text
+addons/offline-diarizer/resources/models/**/*.onnx filter=lfs diff=lfs merge=lfs -text

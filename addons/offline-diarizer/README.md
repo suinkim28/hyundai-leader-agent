@@ -11,16 +11,17 @@
    - **기존 오디오 + Microsoft Teams 전사본(`.vtt`, `.docx`) 결합 재정렬**: 전체 STT를 생략하고 화자분리 및 5초 화자 대표 클립 추출만 수행해 1시간 회의를 수 분 내 처리
 3. **에이전트 연동용 헤드리스 CLI 제공**: GUI와 동일한 `YYMMDD_회의제목/` 폴더 형식을 생성하는 `scripts/diarize-cli.cjs`를 통해 AI 비서 스킬(`../skills/offline-meeting-diarizer/SKILL.md`)과 바로 연동할 수 있습니다.
 
-## GitHub 배포 및 769 MB 모델 파일 안내
+## Git LFS 및 769 MB 모델 파일 안내
 
-GitHub 단일 파일 크기 제한(100 MB) 때문에 5종 AI 모델 가중치(총 약 769 MB, 특히 `ggml-large-v3-turbo-q5_0.bin` 547 MB)는 Git 저장소에 직접 커밋하지 않고 `resources/models/manifest.json`의 해시(SHA-256)로 관리합니다.
+5종 AI 모델 가중치(총 약 769 MB, 특히 `ggml-large-v3-turbo-q5_0.bin` 547 MB)는 Git LFS(`*.bin`, `*.onnx`)로 저장소에 직접 포함되어 있으며 `resources/models/manifest.json`의 SHA-256 해시로 무결성을 관리합니다.
 
-- **일반 네트워크 환경**: `npm run download:models` 명령이 5종 모델을 자동 다운로드하고 SHA-256 무결성을 검증합니다.
-- **사내 망/폐쇄망 환경**: 외부 다운로드가 차단된 경우 별도 전달한 오프라인 모델 번들 압축 파일(`local-diarizer-bundle-v1.zip`)을 `npm run download:models -- --from-bundle C:\경로\local-diarizer-bundle-v1.zip` 명령으로 한 번에 해제 및 검증합니다.
+- **권장 방법 (Git LFS)**: 대상 PC에 `git-lfs`를 설치한 상태에서 `git clone` 또는 `git lfs pull`을 실행하면 5종 모델이 함께 내려받아집니다. 이후 `npm run check:models`로 SHA-256 검증을 수행합니다.
+- **Git LFS 미설치 또는 ZIP 다운로드 환경**: `npm run download:models` 명령이 HuggingFace/GitHub 원본에서 5종 모델을 직접 다운로드하고 SHA-256을 검증합니다.
+- **외부 다운로드 차단 폐쇄망 환경**: 별도 전달한 오프라인 모델 번들 압축 파일(`local-diarizer-bundle-v1.zip`)을 `npm run download:models -- --from-bundle C:\경로\local-diarizer-bundle-v1.zip` 명령으로 한 번에 해제 및 검증합니다.
 
 ## Windows 10/11 빠른 시작 가이드 (PowerShell)
 
-사전 요구사항: Node.js 20 LTS 이상, 인터넷 연결 또는 오프라인 번들 ZIP
+사전 요구사항: Node.js 20 LTS 이상, Git LFS (미설치 시 인터넷 연결 또는 오프라인 번들 ZIP)
 
 ```powershell
 cd addons\offline-diarizer
@@ -28,10 +29,10 @@ cd addons\offline-diarizer
 # 1. 의존성 설치
 npm install
 
-# 2. 모델 5종 다운로드 (또는 --from-bundle 사용)
-npm run download:models
-# 폐쇄망일 경우:
-# npm run download:models -- --from-bundle ..\local-diarizer-bundle-v1.zip
+# 2. Git LFS로 내려받은 모델 5종 무결성 검증
+npm run check:models
+# (LFS 포인터만 받아진 경우: git lfs pull 또는 npm run download:models)
+# (폐쇄망 번들 압축 파일 이용 시: npm run download:models -- --from-bundle ..\local-diarizer-bundle-v1.zip)
 
 # 3. 네이티브 바이너리(ffmpeg, whisper-cli) 설치 확인 (안내는 resources\bin\README.md 참고)
 npm run diarize -- status

@@ -58,8 +58,6 @@ addons/offline-diarizer/node_modules/
 addons/offline-diarizer/dist/
 addons/offline-diarizer/release/
 addons/offline-diarizer/packages/
-addons/offline-diarizer/resources/models/**/*.bin
-addons/offline-diarizer/resources/models/**/*.onnx
 addons/offline-diarizer/resources/models/**/*.tar.bz2
 addons/offline-diarizer/resources/models/**/*.part
 addons/offline-diarizer/resources/bin/**/*.exe
