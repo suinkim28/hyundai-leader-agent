@@ -1,0 +1,55 @@
+{
+  "$schema": "https://raw.githubusercontent.com/electron-userland/electron-builder/master/packages/app-builder-lib/scheme.json",
+  "appId": "com.local.meeting-diarizer",
+  "productName": "Local Meeting Diarizer",
+  "directories": {
+    "output": "release"
+  },
+  "files": [
+    "electron/**/*",
+    "dist/**/*",
+    "config/**/*",
+    "assets/**/*"
+  ],
+  "asar": true,
+  "asarUnpack": [
+    "node_modules/sherpa-onnx-node/**/*",
+    "node_modules/sherpa-onnx-win-x64/**/*",
+    "node_modules/sherpa-onnx-darwin-arm64/**/*"
+  ],
+  "extraResources": [
+    {
+      "from": "resources/models",
+      "to": "models",
+      "filter": ["**/*"]
+    },
+    {
+      "from": "resources/bin/${os}-${arch}",
+      "to": "bin",
+      "filter": ["**/*"]
+    }
+  ],
+  "win": {
+    "target": [
+      {
+        "target": "nsis",
+        "arch": ["x64"]
+      },
+      {
+        "target": "zip",
+        "arch": ["x64"]
+      }
+    ],
+    "signExecutable": false
+  },
+  "nsis": {
+    "oneClick": false,
+    "perMachine": false,
+    "allowToChangeInstallationDirectory": true,
+    "deleteAppDataOnUninstall": false
+  },
+  "mac": {
+    "target": ["dmg", "zip"],
+    "hardenedRuntime": false
+  }
+}

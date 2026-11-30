@@ -186,6 +186,7 @@ bin\graph.cmd check
 │   └── commands/          슬래시 명령 11종
 ├── scripts/           조회, 발송, 전사, 진단 도구
 ├── templates/         산출물 서식 6종
+├── addons/            선택 확장 도구 3종 (오프라인 화자분리, 문체 검수, 영구 세션 브라우저 및 스킬)
 └── briefings/ meetings/ decisions/ projects/ drafts/ knowledge_base/ logs/
 ```
 

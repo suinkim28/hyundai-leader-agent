@@ -48,3 +48,26 @@ projects/*
 !projects/.gitkeep
 
 .tmp/
+
+# ---------------------------------------------------------------------------
+# addons/ (선택 확장 도구 3종: 오프라인 화자분리, 문체 검수, 영구 세션 브라우저)
+# ---------------------------------------------------------------------------
+/config/browser-profile/
+
+addons/offline-diarizer/node_modules/
+addons/offline-diarizer/dist/
+addons/offline-diarizer/release/
+addons/offline-diarizer/packages/
+addons/offline-diarizer/resources/models/**/*.bin
+addons/offline-diarizer/resources/models/**/*.onnx
+addons/offline-diarizer/resources/models/**/*.tar.bz2
+addons/offline-diarizer/resources/models/**/*.part
+addons/offline-diarizer/resources/bin/**/*.exe
+addons/offline-diarizer/resources/bin/**/*.dll
+addons/offline-diarizer/resources/bin/win-x64/
+addons/offline-diarizer/resources/bin/darwin-arm64/
+
+addons/persistent-browser/profiles/*
+!addons/persistent-browser/profiles/.gitkeep
+*.auth-state.json
+.playwright-cli/

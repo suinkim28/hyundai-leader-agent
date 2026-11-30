@@ -1,0 +1,66 @@
+{
+  "version": "1.0.0",
+  "offlineOnly": true,
+  "audio": {
+    "sampleRate": 16000,
+    "channels": 1,
+    "sampleFormat": "s16",
+    "archiveCodec": "aac",
+    "archiveBitrate": "48k"
+  },
+  "vad": {
+    "modelPath": "resources/models/vad/silero_vad.onnx",
+    "sampleRate": 16000,
+    "threshold": 0.5,
+    "minSilenceDurationSec": 0.6,
+    "minSpeechDurationSec": 0.25,
+    "maxSpeechDurationSec": 20.0,
+    "numThreads": 1
+  },
+  "stt": {
+    "live": {
+      "engine": "whisper.cpp",
+      "modelPath": "resources/models/stt/ggml-small-q5_1.bin",
+      "language": "ko",
+      "threads": 4,
+      "beamSize": 1,
+      "chunkWindowSec": [5, 15]
+    },
+    "final": {
+      "engine": "whisper.cpp",
+      "modelPath": "resources/models/stt/ggml-large-v3-turbo-q5_0.bin",
+      "language": "ko",
+      "threads": 4,
+      "beamSize": 2,
+      "wordTimestamps": true,
+      "useTranscriptionHints": true
+    }
+  },
+  "diarization": {
+    "engine": "sherpa-onnx",
+    "segmentation": {
+      "modelPath": "resources/models/diarization/pyannote-segmentation-3-0/model.int8.onnx",
+      "numThreads": 4,
+      "provider": "cpu",
+      "minDurationOnSec": 0.3,
+      "minDurationOffSec": 0.5
+    },
+    "embedding": {
+      "modelPath": "resources/models/diarization/nemo_en_titanet_small.onnx",
+      "numThreads": 4,
+      "provider": "cpu"
+    },
+    "clustering": {
+      "mode": "auto",
+      "numClusters": -1,
+      "threshold": 0.85,
+      "thresholdRange": [0.7, 0.95]
+    },
+    "alignment": {
+      "fallbackMaxGapSec": 1.5,
+      "mixedBlockMinSpeakerRatio": 0.2,
+      "speakerSampleClipSec": 5.0,
+      "teamsRemoteAnchorMinOverlap": 0.7
+    }
+  }
+}
